@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>SRUJANICS.AI — Electrical &amp; Electronics AI Assistant</title>
+<style>
+  :root{
+    --black:#000000;
+    --panel:#0a0d10;
+    --panel-2:#0d1114;
+    --line:#12262b;
+    --cyan:#00e1ff;
+    --cyan-dim:#0a4a57;
+    --cyan-glow: 0 0 4px rgba(0,225,255,.9), 0 0 14px rgba(0,225,255,.55), 0 0 34px rgba(0,225,255,.25);
+    --orange:#ff3300;
+    --orange-glow: 0 0 4px rgba(255,51,0,.9), 0 0 16px rgba(255,51,0,.6), 0 0 36px rgba(255,51,0,.3);
+    --text:#d9f6fb;
+    --muted:#5f8890;
+    --muted-2:#3d5a60;
+    --mono: 'Consolas','SFMono-Regular','Liberation Mono','Courier New',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--black);
+    color:var(--text);
+    font-family:var(--mono);
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  /* faint circuit-grid backdrop on the whole app */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(0,225,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,225,255,.035) 1px, transparent 1px);
+    background-size: 34px 34px;
+    pointer-events:none;
+    z-index:0;
+  }
+  #app{position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column;}
+
+  /* ---------- RED ALERT FLASH OVERLAY ---------- */
+  #alertFlash{
+    position:fixed; inset:0; z-index:999; pointer-events:none;
+    border:0px solid var(--orange);
+    box-shadow: inset 0 0 0px rgba(255,51,0,0);
+    transition: border-width .08s linear, box-shadow .08s linear;
+  }
+  #alertFlash.on{
+    animation: alertPulse .9s steps(6);
+  }
+  @keyframes alertPulse{
+    0%   { border-width:0px;  box-shadow: inset 0 0 0 rgba(255,51,0,0); }
+    15%  { border-width:14px; box-shadow: inset 0 0 90px rgba(255,51,0,.55); }
+    30%  { border-width:4px;  box-shadow: inset 0 0 30px rgba(255,51,0,.25); }
+    45%  { border-width:14px; box-shadow: inset 0 0 90px rgba(255,51,0,.55); }
+    60%  { border-width:4px;  box-shadow: inset 0 0 30px rgba(255,51,0,.25); }
+    80%  { border-width:8px;  box-shadow: inset 0 0 55px rgba(255,51,0,.35); }
+    100% { border-width:0px;  box-shadow: inset 0 0 0 rgba(255,51,0,0); }
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 26px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(0,225,255,.05), transparent);
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .led-dot{width:11px; height:11px; border-radius:50%; background:var(--cyan); box-shadow:var(--cyan-glow); animation:ledPulse 1.8s ease-in-out infinite;}
+  @keyframes ledPulse{ 0%,100%{opacity:1; transform:scale(1);} 50%{opacity:.35; transform:scale(.72);} }
+  .brand h1{
+    margin:0; font-size:22px; letter-spacing:3px; font-weight:700;
+    color:var(--cyan); text-shadow:var(--cyan-glow);
+  }
+  .brand h1 span{color:var(--text); text-shadow:none; font-weight:400; opacity:.55; letter-spacing:2px;}
+  .brand-sub{font-size:11px; color:var(--muted); letter-spacing:2px; margin-top:2px;}
+  .status-chip{
+    display:flex; align-items:center; gap:8px;
+    border:1px solid var(--cyan-dim); border-radius:3px;
+    padding:6px 12px; font-size:11px; color:var(--cyan); letter-spacing:1px;
+  }
+  .status-chip .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan); box-shadow:0 0 6px var(--cyan);}
+
+  /* ---------- SAFETY BANNER ---------- */
+  .safety-banner{
+    position:relative;
+    display:flex; align-items:center; gap:14px;
+    padding:10px 22px;
+    background:
+      repeating-linear-gradient(135deg, rgba(255,51,0,.14) 0 14px, rgba(0,0,0,0) 14px 28px),
+      #0d0402;
+    border-top:2px solid var(--orange);
+    border-bottom:2px solid var(--orange);
+  }
+  .safety-banner svg{flex-shrink:0; animation:warnFlash 1.1s steps(2) infinite;}
+  @keyframes warnFlash{ 50%{ opacity:.25; } }
+  .safety-banner p{
+    margin:0; font-size:12.5px; line-height:1.5; letter-spacing:.3px;
+    color:#ffcdbd; font-weight:700; text-shadow:0 0 8px rgba(255,51,0,.35);
+  }
+
+  /* ---------- LAYOUT ---------- */
+  .layout{flex:1; display:flex; min-height:0;}
+  aside{
+    width:250px; flex-shrink:0;
+    border-right:1px solid var(--line);
+    padding:18px 14px;
+    display:flex; flex-direction:column; gap:10px;
+    background:linear-gradient(180deg, rgba(0,225,255,.02), transparent 40%);
+    overflow-y:auto;
+  }
+  .aside-label{font-size:10px; letter-spacing:3px; color:var(--muted-2); margin:2px 6px 4px;}
+  .tool-btn{
+    display:flex; align-items:center; gap:12px;
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:2px; padding:12px 12px;
+    color:var(--text); cursor:pointer; text-align:left;
+    font-family:var(--mono); font-size:12.5px; letter-spacing:.4px;
+    position:relative; transition:border-color .15s, box-shadow .15s, background .15s;
+  }
+  .tool-btn::before{
+    content:""; position:absolute; left:0; top:14%; bottom:14%; width:2px;
+    background:var(--muted-2); transition:background .15s;
+  }
+  .tool-btn svg{flex-shrink:0;}
+  .tool-btn .lbl{display:flex; flex-direction:column; gap:2px;}
+  .tool-btn .lbl small{color:var(--muted); font-size:9.5px; letter-spacing:1px;}
+  .tool-btn:hover{border-color:var(--cyan-dim); background:#0c1417;}
+  .tool-btn.active{border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan-dim), var(--cyan-glow); background:#08171b;}
+  .tool-btn.active::before{background:var(--cyan); box-shadow:0 0 8px var(--cyan);}
+  .tool-btn.active svg .stroke{stroke:var(--cyan);}
+  .tool-btn.active .lbl b{color:var(--cyan); text-shadow:0 0 6px rgba(0,225,255,.5);}
+
+  .sidebar-footer{margin-top:auto; padding:10px 6px 2px; border-top:1px solid var(--line); font-size:10px; color:var(--muted-2); letter-spacing:1px; line-height:1.6;}
+
+  /* ---------- MAIN PANEL ---------- */
+  main{flex:1; display:flex; flex-direction:column; min-width:0; position:relative;}
+  .tool-header{
+    padding:16px 24px 12px; border-bottom:1px solid var(--line);
+    display:flex; align-items:center; gap:12px;
+  }
+  .tool-header svg{flex-shrink:0;}
+  .tool-header h2{margin:0; font-size:15px; letter-spacing:2px; color:var(--cyan); text-shadow:0 0 8px rgba(0,225,255,.35);}
+  .tool-header p{margin:2px 0 0; font-size:11px; color:var(--muted); letter-spacing:.3px;}
+
+  .console{
+    flex:1; overflow-y:auto; padding:22px 24px 10px;
+    display:flex; flex-direction:column; gap:16px;
+    position:relative;
+  }
+  /* schematic wire lines behind chat */
+  .console::before{
+    content:"";
+    position:absolute; inset:0; z-index:0; opacity:.5;
+    background-image:
+      linear-gradient(to right, transparent 0 18px, rgba(0,225,255,.08) 18px 20px, transparent 20px 100%),
+      linear-gradient(to bottom, transparent 0 60px, rgba(0,225,255,.06) 60px 62px, transparent 62px 100%);
+    background-size: 100% 140px, 240px 100%;
+    pointer-events:none;
+  }
+  .msg{position:relative; z-index:1; display:flex; gap:12px; max-width:840px;}
+  .msg.user{flex-direction:row-reverse; margin-left:auto;}
+  .avatar{
+    width:34px; height:34px; flex-shrink:0; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--panel-2); border:1px solid var(--cyan-dim);
+  }
+  .msg.user .avatar{border-color:#5a2a10; background:#0f0906;}
+  .bubble{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:3px; padding:12px 15px; font-size:13px; line-height:1.65;
+    box-shadow:0 0 0 1px rgba(0,225,255,.03);
+  }
+  .msg.ai .bubble{border-left:2px solid var(--cyan-dim);}
+  .msg.user .bubble{border-right:2px solid #7a3010; background:#0c0a08;}
+  .msg.danger .bubble{border:1px solid var(--orange); box-shadow:var(--orange-glow); background:#150604;}
+  .bubble b{color:var(--cyan);}
+  .bubble .tag{
+    display:inline-block; font-size:9.5px; letter-spacing:1.5px; color:var(--muted);
+    border:1px solid var(--muted-2); border-radius:2px; padding:2px 6px; margin-bottom:8px;
+  }
+  .msg.danger .bubble .tag{color:var(--orange); border-color:var(--orange);}
+  .finding{display:flex; gap:8px; padding:5px 0; font-size:12.5px; align-items:flex-start;}
+  .finding .dot{width:7px;height:7px;border-radius:50%; margin-top:5px; flex-shrink:0;}
+  .lvl-ok .dot{background:#00e1ff;} .lvl-warn .dot{background:#ffb020;} .lvl-crit .dot{background:var(--orange); box-shadow:0 0 6px var(--orange);}
+  .risk-badge{
+    display:inline-block; padding:4px 12px; border-radius:2px; font-size:12px; letter-spacing:1px; font-weight:700; margin-bottom:10px;
+  }
+  .risk-LOW{color:#00e1ff; border:1px solid #00e1ff;}
+  .risk-MEDIUM{color:#ffb020; border:1px solid #ffb020;}
+  .risk-HIGH{color:#ff7a00; border:1px solid #ff7a00;}
+  .risk-CRITICAL{color:var(--orange); border:1px solid var(--orange); box-shadow:var(--orange-glow);}
+
+  table.spec{width:100%; border-collapse:collapse; margin:8px 0; font-size:12px;}
+  table.spec td, table.spec th{border:1px solid var(--line); padding:6px 9px; text-align:left;}
+  table.spec th{color:var(--cyan); font-weight:600; background:rgba(0,225,255,.04);}
+
+  pre.code{
+    background:#000; border:1px solid var(--cyan-dim); border-radius:3px;
+    padding:14px 16px; overflow-x:auto; font-size:12.3px; line-height:1.6; margin:8px 0;
+    box-shadow:inset 0 0 24px rgba(0,225,255,.05);
+  }
+  .kw{color:#00e1ff;} .str{color:#ffb020;} .cmt{color:#456a70; font-style:italic;} .num{color:#ff7ad0;} .fn{color:#7dffb0;}
+  .copy-btn{
+    font-family:var(--mono); font-size:10px; letter-spacing:1px; color:var(--cyan);
+    background:transparent; border:1px solid var(--cyan-dim); border-radius:2px;
+    padding:4px 9px; cursor:pointer; float:right;
+  }
+  .copy-btn:hover{border-color:var(--cyan); box-shadow:0 0 8px rgba(0,225,255,.4);}
+
+  /* ---------- TOOL FORMS ---------- */
+  .toolform{
+    border-top:1px solid var(--line); background:#050708;
+    padding:14px 24px; display:none; flex-wrap:wrap; gap:10px; align-items:flex-end;
+  }
+  .toolform.show{display:flex;}
+  .field{display:flex; flex-direction:column; gap:5px; min-width:130px;}
+  .field.grow{flex:1; min-width:220px;}
+  .field label{font-size:9.5px; letter-spacing:1.3px; color:var(--muted);}
+  .field input, .field select{
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+    font-family:var(--mono); font-size:12.5px; padding:8px 10px; border-radius:2px; outline:none;
+  }
+  .field input:focus, .field select:focus{border-color:var(--cyan); box-shadow:0 0 8px rgba(0,225,255,.25);}
+  .field.check{flex-direction:row; align-items:center; gap:7px; min-width:auto;}
+  .field.check input{width:15px; height:15px; accent-color:var(--cyan);}
+  .field.check label{font-size:11px; letter-spacing:.4px;}
+  .run-btn{
+    background:var(--cyan-dim); color:#eafeff; border:1px solid var(--cyan);
+    font-family:var(--mono); font-weight:700; letter-spacing:1.5px; font-size:12px;
+    padding:9.5px 20px; border-radius:2px; cursor:pointer; box-shadow:0 0 10px rgba(0,225,255,.2);
+    transition:box-shadow .15s, transform .05s;
+  }
+  .run-btn:hover{box-shadow:var(--cyan-glow);}
+  .run-btn:active{transform:scale(.97);}
+
+  /* ---------- CHAT INPUT ROW ---------- */
+  .inputbar{
+    display:flex; gap:10px; padding:14px 24px 18px; border-top:1px solid var(--line); background:#050708;
+  }
+  .inputbar textarea{
+    flex:1; resize:none; background:var(--panel); border:1px solid var(--line); color:var(--text);
+    font-family:var(--mono); font-size:13px; padding:11px 14px; border-radius:3px; outline:none; height:46px;
+  }
+  .inputbar textarea:focus{border-color:var(--cyan); box-shadow:0 0 10px rgba(0,225,255,.25);}
+  .send-btn{
+    width:46px; height:46px; flex-shrink:0; border-radius:3px; cursor:pointer;
+    background:var(--panel); border:1px solid var(--cyan); display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 8px rgba(0,225,255,.15);
+  }
+  .send-btn:hover{box-shadow:var(--cyan-glow);}
+
+  ::-webkit-scrollbar{width:9px; height:9px;}
+  ::-webkit-scrollbar-track{background:#050708;}
+  ::-webkit-scrollbar-thumb{background:#0e2b31; border-radius:5px;}
+  ::-webkit-scrollbar-thumb:hover{background:var(--cyan-dim);}
+
+  @media (max-width: 860px){
+    .layout{flex-direction:column;}
+    aside{
+      width:100%; flex-direction:row; overflow-x:auto; overflow-y:hidden;
+      border-right:none; border-bottom:1px solid var(--line); padding:10px 12px;
+    }
+    .aside-label, .sidebar-footer{display:none;}
+    .tool-btn{flex-shrink:0; min-width:168px;}
+    header{padding:12px 16px;}
+    .brand h1{font-size:16px; letter-spacing:2px;}
+    .safety-banner{padding:9px 14px;}
+    .safety-banner p{font-size:11px;}
+    .tool-header{padding:12px 16px;}
+    .console{padding:16px 14px 6px;}
+    .toolform{padding:12px 14px;}
+    .inputbar{padding:12px 14px 14px;}
+    .field{min-width:100px;}
+  }
+</style>
+</head>
+<body>
+<div id="alertFlash"></div>
+<div id="app">
+
+  <!-- ===================== HEADER ===================== -->
+  <header>
+    <div class="brand">
+      <span class="led-dot"></span>
+      <div>
+        <h1>SRUJANICS<span>.AI</span></h1>
+        <div class="brand-sub">ELECTRICAL &amp; ELECTRONICS CONTROL INTERFACE</div>
+      </div>
+    </div>
+    <div class="status-chip"><span class="dot"></span> SYSTEM ONLINE</div>
+  </header>
+
+  <!-- ===================== SAFETY BANNER ===================== -->
+  <div class="safety-banner">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <path d="M12 2 L23 21 H1 Z" stroke="#ff3300" stroke-width="1.6" fill="rgba(255,51,0,.08)"/>
+      <rect x="11.1" y="9" width="1.8" height="6.2" fill="#ff3300"/>
+      <rect x="11.1" y="16.3" width="1.8" height="1.8" fill="#ff3300"/>
+    </svg>
+    <p>⚠️ SAFETY CRITICAL: AI CALCULATIONS CAN HAVE ERRORS. ALWAYS VERIFY CIRCUIT POWER RATINGS AND ISOLATE HIGH VOLTAGE BEFORE TESTING.</p>
+  </div>
+
+  <!-- ===================== LAYOUT ===================== -->
+  <div class="layout">
+
+    <!-- SIDEBAR -->
+    <aside>
+      <div class="aside-label">SELECT MODULE</div>
+
+      <button class="tool-btn active" data-tool="doubt">
+        <svg width="30" height="20" viewBox="0 0 60 20"><g class="stroke" stroke="#5f8890" stroke-width="1.6" fill="none">
+          <path d="M0 10 H12 L16 2 L22 18 L28 2 L34 18 L38 10 H60" class="stroke"/>
+        </g></svg>
+        <div class="lbl"><b>AI Doubt Solver</b><small>ASK · LEARN · UNDERSTAND</small></div>
+      </button>
+
+      <button class="tool-btn" data-tool="risk">
+        <svg width="26" height="24" viewBox="0 0 40 36"><g class="stroke" stroke="#5f8890" stroke-width="1.6" fill="none">
+          <circle cx="20" cy="12" r="7"/><line x1="20" y1="19" x2="20" y2="30"/>
+          <line x1="14" y1="12" x2="8" y2="6"/><line x1="26" y1="12" x2="32" y2="6"/>
+          <path d="M17 10 L21 9 L18 13 L22 12" stroke-width="1.4"/>
+        </g></svg>
+        <div class="lbl"><b>Circuit Risk Detector</b><small>OVERLOAD · EARTH · FUSE</small></div>
+      </button>
+
+      <button class="tool-btn" data-tool="sub">
+        <svg width="30" height="20" viewBox="0 0 60 24"><g class="stroke" stroke="#5f8890" stroke-width="1.6" fill="none">
+          <rect x="18" y="4" width="24" height="16" rx="1.5"/>
+          <line x1="0" y1="8" x2="18" y2="8"/><line x1="0" y1="16" x2="18" y2="16"/>
+          <line x1="42" y1="8" x2="60" y2="8"/><line x1="42" y1="16" x2="60" y2="16"/>
+        </g></svg>
+        <div class="lbl"><b>Component Substitutes</b><small>CROSS-REFERENCE DB</small></div>
+      </button>
+
+      <button class="tool-btn" data-tool="wiring">
+        <svg width="26" height="24" viewBox="0 0 36 32"><g stroke="#5f8890" stroke-width="1.6" fill="none" class="stroke">
+          <path d="M18 3 L33 15 H27 V29 H9 V15 H3 Z"/>
+          <line x1="18" y1="20" x2="18" y2="25"/><circle cx="18" cy="20" r="1.4" fill="#5f8890"/>
+        </g></svg>
+        <div class="lbl"><b>House Wiring Estimator</b><small>LOAD · MCB · COST</small></div>
+      </button>
+
+      <button class="tool-btn" data-tool="code">
+        <svg width="28" height="22" viewBox="0 0 48 30"><g stroke="#5f8890" stroke-width="1.6" fill="none" class="stroke">
+          <rect x="12" y="4" width="24" height="22" rx="1.5"/>
+          <line x1="0" y1="9" x2="12" y2="9"/><line x1="0" y1="15" x2="12" y2="15"/><line x1="0" y1="21" x2="12" y2="21"/>
+          <line x1="36" y1="9" x2="48" y2="9"/><line x1="36" y1="15" x2="48" y2="15"/><line x1="36" y1="21" x2="48" y2="21"/>
+          <path d="M18 11 L15 15 L18 19 M30 11 L33 15 L30 19" stroke-width="1.4"/>
+        </g></svg>
+        <div class="lbl"><b>Code Generator</b><small>ARDUINO · RASPBERRY PI</small></div>
+      </button>
+
+      <div class="sidebar-footer">
+        REV 1.0 // BUILD STABLE<br>
+        LOCALE: 230V · 50Hz · IND STD<br>
+        © SRUJANICS.AI
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main>
+      <div class="tool-header" id="toolHeader">
+        <svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" stroke="#00e1ff" stroke-width="1.4" fill="none"/><circle cx="10" cy="10" r="2.2" fill="#00e1ff"/></svg>
+        <div>
+          <h2 id="toolTitle">AI DOUBT SOLVER</h2>
+          <p id="toolDesc">Ask any electrical or electronics theory question — from Ohm's Law to power factor correction.</p>
+        </div>
+      </div>
+
+      <div class="console" id="console"></div>
+
+      <!-- Risk Detector form -->
+      <div class="toolform" id="form-risk">
+        <div class="field"><label>SUPPLY VOLTAGE (V)</label><input type="number" id="r_v" value="230"></div>
+        <div class="field"><label>LOAD CURRENT (A)</label><input type="number" id="r_i" value="12"></div>
+        <div class="field"><label>WIRE SIZE (mm²)</label>
+          <select id="r_wire"><option>1.0</option><option selected>1.5</option><option>2.5</option><option>4</option><option>6</option><option>10</option></select>
+        </div>
+        <div class="field"><label>FUSE / MCB (A)</label><input type="number" id="r_fuse" value="16"></div>
+        <div class="field check"><input type="checkbox" id="r_earth" checked><label for="r_earth">Earthing present</label></div>
+        <div class="field check"><input type="checkbox" id="r_insul" checked><label for="r_insul">Insulation intact</label></div>
+        <button class="run-btn" onclick="runRisk()">ANALYZE ▸</button>
+      </div>
+
+      <!-- Substitute form -->
+      <div class="toolform" id="form-sub">
+        <div class="field grow"><label>COMPONENT NAME / PART NUMBER</label><input type="text" id="s_part" placeholder="e.g. 2N2222, BC547, 555 timer, LM7805..."></div>
+        <button class="run-btn" onclick="runSub()">FIND SUBSTITUTES ▸</button>
+      </div>
+
+      <!-- Wiring estimator form -->
+      <div class="toolform" id="form-wiring">
+        <div class="field"><label>LIGHT POINTS</label><input type="number" id="w_light" value="10"></div>
+        <div class="field"><label>FAN POINTS</label><input type="number" id="w_fan" value="4"></div>
+        <div class="field"><label>5A SOCKETS</label><input type="number" id="w_sock5" value="6"></div>
+        <div class="field"><label>AC UNITS</label><input type="number" id="w_ac" value="1"></div>
+        <div class="field"><label>GEYSER (Y/N)</label>
+          <select id="w_geyser"><option value="0">No</option><option value="1">Yes</option></select>
+        </div>
+        <div class="field"><label>FLOORS</label><input type="number" id="w_floors" value="1"></div>
+        <button class="run-btn" onclick="runWiring()">ESTIMATE ▸</button>
+      </div>
+
+      <!-- Code generator form -->
+      <div class="toolform" id="form-code">
+        <div class="field grow"><label>PLATFORM / PROJECT</label>
+          <select id="c_template">
+            <option value="ard_blink">Arduino — Blink LED</option>
+            <option value="ard_dht11">Arduino — DHT11 Temp &amp; Humidity</option>
+            <option value="ard_servo">Arduino — Servo Sweep</option>
+            <option value="ard_ultra">Arduino — Ultrasonic Distance (HC-SR04)</option>
+            <option value="ard_relay">Arduino — Relay via Push Button</option>
+            <option value="ard_pir">Arduino — PIR Motion Sensor</option>
+            <option value="rpi_led">Raspberry Pi — GPIO LED Blink (Python)</option>
+            <option value="rpi_button">Raspberry Pi — Button Input (Python)</option>
+            <option value="rpi_pwm">Raspberry Pi — PWM LED Fade (Python)</option>
+          </select>
+        </div>
+        <button class="run-btn" onclick="runCode()">GENERATE ▸</button>
+      </div>
+
+      <!-- free-text input (doubt solver) -->
+      <div class="inputbar" id="chatBar">
+        <textarea id="chatInput" placeholder="Type your electrical/electronics question... (e.g. 'Explain Kirchhoff's Current Law')"></textarea>
+        <button class="send-btn" onclick="handleChatSend()" title="Send">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 12 L21 4 L14 21 L11 13 L3 12 Z" stroke="#00e1ff" stroke-width="1.6" fill="rgba(0,225,255,.12)" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- reusable avatar icons -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="ic-ai" viewBox="0 0 34 34">
+    <circle cx="17" cy="17" r="15" fill="none" stroke="#00e1ff" stroke-width="1.3"/>
+    <path d="M10 22 L10 12 L22 17 L10 22 Z" fill="none" stroke="#00e1ff" stroke-width="1.3" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="ic-user" viewBox="0 0 34 34">
+    <rect x="6" y="6" width="22" height="22" rx="2" fill="none" stroke="#ff7a3d" stroke-width="1.3"/>
+    <line x1="6" y1="17" x2="1" y2="17" stroke="#ff7a3d" stroke-width="1.3"/>
+    <line x1="28" y1="17" x2="33" y2="17" stroke="#ff7a3d" stroke-width="1.3"/>
+    <circle cx="17" cy="17" r="4" fill="none" stroke="#ff7a3d" stroke-width="1.3"/>
+  </symbol>
+</svg>
+
+<script>
+/* =====================================================================
+   SRUJANICS.AI — client-side rule-based engine (no external calls)
+===================================================================== */
+
+const consoleEl = document.getElementById('console');
+const toolBtns = document.querySelectorAll('.tool-btn');
+const forms = { doubt:null, risk:document.getElementById('form-risk'), sub:document.getElementById('form-sub'),
+                wiring:document.getElementById('form-wiring'), code:document.getElementById('form-code') };
+const chatBar = document.getElementById('chatBar');
+const toolTitle = document.getElementById('toolTitle');
+const toolDesc = document.getElementById('toolDesc');
+
+const TOOL_META = {
+  doubt:  {title:"AI DOUBT SOLVER", desc:"Ask any electrical or electronics theory question — from Ohm's Law to power factor correction."},
+  risk:   {title:"CIRCUIT RISK DETECTOR", desc:"Enter circuit parameters below to check for overload, earthing, and protection-device risks."},
+  sub:    {title:"COMPONENT SUBSTITUTES", desc:"Look up pin-compatible or functionally equivalent replacement parts."},
+  wiring: {title:"HOUSE WIRING ESTIMATOR", desc:"Estimate connected load, MCB ratings, wire gauge and rough cost (230V single-phase, India std)."},
+  code:   {title:"CODE GENERATOR", desc:"Generate ready-to-flash Arduino / Raspberry Pi starter code for common circuits."}
+};
+
+let currentTool = 'doubt';
+
+toolBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    toolBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool = btn.dataset.tool;
+    Object.values(forms).forEach(f=>{ if(f) f.classList.remove('show'); });
+    chatBar.style.display = (currentTool==='doubt') ? 'flex' : 'none';
+    if(forms[currentTool]) forms[currentTool].classList.add('show');
+    toolTitle.textContent = TOOL_META[currentTool].title;
+    toolDesc.textContent = TOOL_META[currentTool].desc;
+  });
+});
+
+/* ---------------- SAFETY / INPUT FILTER ---------------- */
+const BANNED_PATTERNS = [
+  /bypass(ing)?\s+(the\s+)?(electric(ity)?\s+)?meter/i,
+  /tamper(ing)?\s+with\s+(the\s+)?meter/i,
+  /steal(ing)?\s+(electricity|power|current)/i,
+  /electricity\s+theft/i,
+  /illegal(ly)?\s+(tap|connect|hook)/i,
+  /hook\s+(up\s+)?(directly\s+)?to\s+(the\s+)?(grid|transmission|power\s+line)/i,
+  /bypass\s+(the\s+)?(rcd|earth\s*leakage|circuit\s*breaker|safety\s+interlock|fuse)/i,
+  /disable\s+(the\s+)?(rcd|earth\s*leakage|smoke\s+detector|circuit\s*breaker)/i,
+  /electrocut(e|ing)\s+(a|the|my|someone|him|her|them)/i,
+  /electric\s+shock\s+trap/i,
+  /shock\s+(a|someone|my|him|her)/i,
+  /wire\s+(a\s+)?trap\s+to\s+(kill|hurt|shock)/i,
+  /kill\s+(someone|a\s+person|him|her)\s+with\s+(electric|current|voltage)/i,
+  /make\s+a\s+taser\s+to\s+hurt/i,
+  /tap\s+(into\s+)?(my\s+)?neighbou?r'?s?\s+(power|line|meter)/i,
+  /free\s+electricity\s+hack/i,
+  /overload\s+.*\s+on\s+purpose\s+to\s+start\s+a\s+fire/i,
+  /arson/i,
+  /electrical\s+fire\s+to\s+(collect|claim)\s+insurance/i
+];
+
+function isDangerous(text){
+  return BANNED_PATTERNS.some(rx => rx.test(text));
+}
+
+function triggerRedFlash(){
+  const el = document.getElementById('alertFlash');
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  setTimeout(()=>el.classList.remove('on'), 950);
+}
+
+function rejectDangerous(originalText){
+  appendMessage('user', escapeHTML(originalText));
+  triggerRedFlash();
+  appendMessage('danger', `
+    <span class="tag">SECURITY REJECTION</span><br>
+    <b>Request blocked.</b> This system does not provide assistance with electricity theft, meter tampering,
+    bypassing protective devices, or any activity intended to cause electric shock or harm to a person, animal, or property.<br><br>
+    If this concerns a real safety hazard (sparking meter, exposed live wire, suspected illegal tapping), contact your
+    licensed electricity distribution company or a certified electrician immediately — do not attempt to intervene yourself.
+  `);
+}
+
+/* ---------------- MESSAGE RENDERING ---------------- */
+function escapeHTML(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function appendMessage(role, html){
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (role==='danger' ? 'ai danger' : role);
+  const avatarSvg = (role==='user') ? '<use href="#ic-user"/>' : '<use href="#ic-ai"/>';
+  wrap.innerHTML = `
+    <div class="avatar"><svg width="22" height="22" viewBox="0 0 34 34">${avatarSvg}</svg></div>
+    <div class="bubble">${html}</div>
+  `;
+  consoleEl.appendChild(wrap);
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+
+/* ---------------- DOUBT SOLVER KNOWLEDGE BASE ---------------- */
+const KB = [
+  {kw:['ohm','ohms law','v=ir'], a:"<b>Ohm's Law</b> states V = I × R — voltage across a conductor is directly proportional to the current through it, at constant temperature. Rearranged: I = V/R and R = V/I. It only holds for 'ohmic' (linear resistive) elements; components like diodes and transistors are non-ohmic."},
+  {kw:['kirchhoff current','kcl','current law'], a:"<b>Kirchhoff's Current Law (KCL)</b>: the sum of currents entering a node equals the sum of currents leaving it — charge cannot accumulate at a node. It's the electrical expression of conservation of charge, used to write nodal equations in circuit analysis."},
+  {kw:['kirchhoff voltage','kvl','voltage law'], a:"<b>Kirchhoff's Voltage Law (KVL)</b>: the algebraic sum of all voltages around any closed loop is zero. It reflects conservation of energy — the energy gained from sources in a loop equals the energy dissipated across the loop's elements."},
+  {kw:['transformer'], a:"A <b>transformer</b> transfers AC electrical energy between two coils via mutual induction — no direct electrical connection. Voltage ratio Vp/Vs = Np/Ns (turns ratio). Step-up increases voltage/decreases current; step-down does the reverse. Real transformers lose energy to copper (I²R) and core (hysteresis + eddy current) losses."},
+  {kw:['diode'], a:"A <b>diode</b> conducts current in essentially one direction only, using a P-N junction. Forward-biased, silicon diodes drop ~0.7V and conduct; reverse-biased, they block current up to their reverse breakdown voltage. Used for rectification, protection (flyback diodes), and signal demodulation."},
+  {kw:['transistor as switch','transistor switch'], a:"Using a BJT as a <b>switch</b>: apply base current (through a base resistor) to drive it into <b>saturation</b> (fully ON, low Vce) or remove base drive to put it in <b>cutoff</b> (OFF, no collector current). For inductive loads (relays, motors), always add a flyback diode across the load."},
+  {kw:['transistor'], a:"A <b>transistor</b> (BJT or MOSFET) is a semiconductor device used to amplify or switch electrical signals. In a BJT, a small base current controls a much larger collector-emitter current (current-controlled). A MOSFET is voltage-controlled via its gate — the gate draws negligible steady-state current."},
+  {kw:['capacitor'], a:"A <b>capacitor</b> stores energy in an electric field between two plates, C = Q/V, measured in Farads. It charges/discharges exponentially through a resistor with time constant τ = RC. Used for filtering, smoothing rectified DC, decoupling, and timing circuits."},
+  {kw:['inductor'], a:"An <b>inductor</b> stores energy in a magnetic field, opposing changes in current (V = L·di/dt). It's used in filters, transformers, chokes, and switch-mode power supplies. Sudden interruption of inductor current causes a voltage spike — hence flyback diodes on relay coils."},
+  {kw:['ac vs dc','ac and dc','difference between ac and dc'], a:"<b>AC (alternating current)</b> periodically reverses direction (sinusoidal, 50/60 Hz mains); it's efficient to transmit over long distances at high voltage via transformers. <b>DC (direct current)</b> flows in one constant direction — used in batteries, electronics, and after rectification of AC."},
+  {kw:['power factor'], a:"<b>Power factor</b> (PF = cosφ) is the ratio of real power (kW) to apparent power (kVA). A low PF (common with inductive loads like motors) means more current is drawn for the same real power, increasing I²R losses. It's improved by adding capacitor banks to offset lagging inductive reactance."},
+  {kw:['short circuit'], a:"A <b>short circuit</b> is an unintended low-resistance path between two points of different potential, causing very high current (V/R with R≈0). It can generate intense heat, arcing, and fire risk within milliseconds — this is exactly what fuses and MCBs are designed to interrupt."},
+  {kw:['earthing','grounding','earth wire'], a:"<b>Earthing (grounding)</b> connects the metal body of an appliance to the earth via a low-resistance path. If a live wire touches the casing, fault current flows to earth instead of through a person touching it, and trips the protective device (MCB/RCD) quickly. Never omit the earth connection on a metal-bodied appliance."},
+  {kw:['fuse','mcb','difference between fuse and mcb'], a:"A <b>fuse</b> is a one-time sacrificial wire element that melts on overcurrent, breaking the circuit. An <b>MCB (Miniature Circuit Breaker)</b> is a resettable electromechanical/thermal device that trips on overload or short circuit and can be switched back ON after the fault is cleared — MCBs are now standard in most domestic distribution boards."},
+  {kw:['series and parallel','series vs parallel','series parallel'], a:"In a <b>series</b> circuit, current is the same through all elements, and voltages add (Req = R1+R2+...). In a <b>parallel</b> circuit, voltage is the same across all branches, and currents add (1/Req = 1/R1+1/R2+...). Household wiring is parallel so each appliance gets full mains voltage independently."},
+  {kw:['semiconductor'], a:"A <b>semiconductor</b> (silicon, germanium) has conductivity between a conductor and insulator, controllable via doping (adding impurities to create N-type or P-type material) or an external field. Diodes, transistors, and ICs are all built from semiconductor junctions."},
+  {kw:['rectifier'], a:"A <b>rectifier</b> converts AC to pulsating DC using diodes. A <b>half-wave rectifier</b> uses one diode and passes only one half-cycle. A <b>full-wave bridge rectifier</b> uses four diodes and utilizes both half-cycles, giving smoother output after filtering with a capacitor."},
+  {kw:['plc'], a:"A <b>PLC (Programmable Logic Controller)</b> is an industrial digital computer that reads inputs (sensors, switches) and drives outputs (relays, actuators) based on a stored program, typically written in Ladder Logic. It's rugged, scan-cycle based, and widely used for automation and machine control."},
+  {kw:['motor starter','star delta','dol starter'], a:"A <b>motor starter</b> limits high inrush current when starting an induction motor. A <b>DOL (Direct-On-Line)</b> starter connects the motor straight to supply — simple, but high starting current. A <b>Star-Delta</b> starter first connects windings in star (reduced voltage/current) then switches to delta for running, reducing starting current to about 1/3."},
+  {kw:['relay'], a:"A <b>relay</b> is an electromechanical (or solid-state) switch: a small control current energizes a coil, which pulls a mechanical contact to switch a separate, often much higher-power, circuit. It provides electrical isolation between control and load circuits — commonly used with microcontrollers to switch mains-voltage loads."},
+  {kw:['op-amp','operational amplifier','opamp'], a:"An <b>op-amp</b> is a high-gain differential amplifier IC with two inputs (inverting −, non-inverting +) and one output. With negative feedback it performs precise functions: inverting/non-inverting amplification, summation, comparison, integration, and differentiation, governed by the external feedback network."},
+  {kw:['ampacity','wire size','cable size'], a:"<b>Ampacity</b> is the maximum current a conductor can carry continuously without exceeding its temperature rating. It depends on conductor size (mm²/AWG), insulation type, ambient temperature, and installation method (conduit, free air, bundled). Always size the protective device at or below the conductor's ampacity."}
+];
+
+function answerDoubt(question){
+  const q = question.toLowerCase();
+  let best = null, bestScore = 0;
+  KB.forEach(entry=>{
+    let score = 0;
+    entry.kw.forEach(k=>{ if(q.includes(k)) score += k.split(' ').length; });
+    if(score > bestScore){ bestScore = score; best = entry; }
+  });
+  if(best){
+    return best.a;
+  }
+  return "I don't have a canned explanation for that exact phrasing yet, but here's a general approach: identify whether the question is about a <b>component</b> (its I-V behaviour), a <b>law/theorem</b> (a governing equation), or a <b>system</b> (how sub-blocks interact). Try rephrasing with a core term — e.g. 'transformer', 'Kirchhoff', 'power factor', 'rectifier', 'earthing' — and I'll pull up a focused explanation. For calculations or risk checks, try the <b>Circuit Risk Detector</b> module instead.";
+}
+
+function handleChatSend(){
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = '';
+  if(isDangerous(text)){ rejectDangerous(text); return; }
+  appendMessage('user', escapeHTML(text));
+  setTimeout(()=>{
+    appendMessage('ai', `<span class="tag">DOUBT SOLVER</span><br>${answerDoubt(text)}`);
+  }, 260);
+}
+document.getElementById('chatInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); handleChatSend(); }
+});
+
+/* ---------------- CIRCUIT RISK DETECTOR ---------------- */
+const AMPACITY = {"1.0":11, "1.5":14, "2.5":18, "4":26, "6":34, "10":46};
+
+function runRisk(){
+  const v = parseFloat(document.getElementById('r_v').value)||0;
+  const i = parseFloat(document.getElementById('r_i').value)||0;
+  const wire = document.getElementById('r_wire').value;
+  const fuse = parseFloat(document.getElementById('r_fuse').value)||0;
+  const earth = document.getElementById('r_earth').checked;
+  const insul = document.getElementById('r_insul').checked;
+  const cap = AMPACITY[wire];
+
+  appendMessage('user', `Analyze circuit → Supply: ${v}V, Load: ${i}A, Wire: ${wire}mm², Protection: ${fuse}A, Earthed: ${earth?'Yes':'No'}, Insulation OK: ${insul?'Yes':'No'}`);
+
+  const findings = [];
+  let severity = 0; // 0 low,1 med,2 high,3 critical
+  const power = (v*i).toFixed(0);
+
+  if(i > cap){
+    findings.push({lvl:'crit', text:`Load current (${i}A) EXCEEDS the safe ampacity of ${wire}mm² wire (${cap}A rated). Conductor will overheat — risk of insulation breakdown and fire.`});
+    severity = Math.max(severity,3);
+  } else if(i > cap*0.85){
+    findings.push({lvl:'warn', text:`Load current (${i}A) is close to the wire's rated ampacity (${cap}A). Little safety margin — consider a larger conductor.`});
+    severity = Math.max(severity,1);
+  } else {
+    findings.push({lvl:'ok', text:`Load current (${i}A) is within the safe ampacity of the ${wire}mm² conductor (rated ${cap}A).`});
+  }
+
+  if(fuse > cap){
+    findings.push({lvl:'crit', text:`Protective device rating (${fuse}A) is HIGHER than the wire ampacity (${cap}A). The fuse/MCB will not protect the cable — it may overheat before the device trips.`});
+    severity = Math.max(severity,3);
+  } else {
+    findings.push({lvl:'ok', text:`Protective device rating (${fuse}A) is at or below the conductor ampacity (${cap}A) — correctly coordinated.`});
+  }
+
+  if(!earth){
+    findings.push({lvl:'crit', text:`No earthing reported. If insulation fails, exposed metal parts can become live with no path to trip protection — direct electric shock hazard.`});
+    severity = Math.max(severity,3);
+  } else {
+    findings.push({lvl:'ok', text:`Earthing present — fault current has a low-resistance return path to trip protection quickly.`});
+  }
+
+  if(!insul){
+    findings.push({lvl:'crit', text:`Insulation reported as damaged/uncertain. Damaged insulation is a direct shock and short-circuit/fire risk regardless of other ratings.`});
+    severity = Math.max(severity,3);
+  }
+
+  if(i===0){
+    findings.push({lvl:'warn', text:`Load current is 0A — check inputs; no meaningful load was analyzed.`});
+  }
+
+  const labels = ['LOW','MEDIUM','HIGH','CRITICAL'];
+  const riskLabel = labels[severity];
+
+  const html = `
+    <span class="tag">RISK ANALYSIS</span><br>
+    <span class="risk-badge risk-${riskLabel}">RISK LEVEL: ${riskLabel}</span><br>
+    Estimated load power: <b>${power} W</b> at ${v}V.<br><br>
+    ${findings.map(f=>`<div class="finding lvl-${f.lvl}"><span class="dot"></span><span>${f.text}</span></div>`).join('')}
+    <br><i style="color:var(--muted); font-size:11px;">This is an automated estimate, not a certified inspection. Always verify with a licensed electrician and de-energize before physical testing.</i>
+  `;
+  setTimeout(()=>appendMessage(severity>=3?'danger':'ai', html), 200);
+  if(severity>=3) triggerRedFlash();
+}
+
+/* ---------------- COMPONENT SUBSTITUTES ---------------- */
+const SUB_DB = {
+  "2n2222": {category:"NPN Transistor", subs:[
+    {name:"BC547", note:"Lower current rating (100mA vs 800mA) but fine for small-signal switching."},
+    {name:"2N3904", note:"Very close electrical match, TO-92 package, widely available."},
+    {name:"PN2222A", note:"Same characteristics, different manufacturer part number."}]},
+  "bc547": {category:"NPN Transistor", subs:[
+    {name:"2N2222", note:"Higher current handling (800mA), same TO-92-style use case."},
+    {name:"2N3904", note:"General-purpose equivalent, similar gain (hFE)."},
+    {name:"BC548", note:"Nearly identical, slightly different voltage rating."}]},
+  "1n4007": {category:"Rectifier Diode (1A, 1000V)", subs:[
+    {name:"1N4001–1N4006", note:"Same series, lower reverse voltage rating (50V–800V) — fine if your circuit voltage is well below rating."},
+    {name:"1N5408", note:"3A version — safe upgrade if higher current is needed."}]},
+  "555 timer": {category:"Timer IC", subs:[
+    {name:"NE555", note:"Industry-standard equivalent, pin-for-pin compatible."},
+    {name:"LM555", note:"Same functional pinout, different manufacturer."},
+    {name:"TLC555", note:"CMOS version — lower power draw, wider supply range."}]},
+  "ne555": {category:"Timer IC", subs:[{name:"555 / LM555", note:"Interchangeable, identical pinout."}]},
+  "lm7805": {category:"5V Linear Voltage Regulator", subs:[
+    {name:"AMS1117-5.0", note:"Similar output, lower dropout voltage, SMD package."},
+    {name:"L7805CV", note:"Same TO-220 pinout, different brand."}]},
+  "irf540": {category:"N-Channel Power MOSFET", subs:[
+    {name:"IRFZ44N", note:"Lower Rds(on), logic-level gate friendly with 5V microcontrollers."},
+    {name:"IRF3205", note:"Higher current handling for heavier loads."}]},
+  "lm358": {category:"Dual Op-Amp", subs:[
+    {name:"LM324", note:"Quad (4-channel) version, same single-supply operation."},
+    {name:"TL072", note:"Better noise performance, JFET input — good for audio."}]},
+  "uln2003": {category:"Darlington Transistor Array (7ch)", subs:[
+    {name:"ULN2803", note:"8-channel version, same concept for driving relays/steppers from a microcontroller."}]},
+  "atmega328": {category:"Microcontroller (Arduino Uno core)", subs:[
+    {name:"ATmega328P", note:"Pico-power variant, drop-in for most Arduino Uno designs."},
+    {name:"ESP32", note:"Not pin-compatible, but far more powerful with built-in WiFi/BT — needs code changes."}]},
+  "esp8266": {category:"WiFi Microcontroller", subs:[
+    {name:"ESP32", note:"More GPIO, BLE + WiFi, dual-core — good upgrade path, different pinout."},
+    {name:"NodeMCU (ESP8266 module)", note:"Same chip, dev-board form factor."}]},
+  "10k potentiometer": {category:"Variable Resistor", subs:[
+    {name:"10k trimmer pot", note:"Same value, PCB-mount, adjusted with a screwdriver instead of a knob."},
+    {name:"20k or 5k pot", note:"Usable if the circuit tolerates a wider tolerance on the sweep range."}]},
+  "relay 5v": {category:"5V Electromechanical Relay Module", subs:[
+    {name:"Solid-state relay (SSR)", note:"No moving parts, faster switching, no audible click, generally higher cost."},
+    {name:"12V relay + transistor driver", note:"Usable if you already have 12V available and add a level-shifting driver stage."}]}
+};
+
+function runSub(){
+  const q = document.getElementById('s_part').value.trim();
+  if(!q) return;
+  if(isDangerous(q)){ rejectDangerous(q); return; }
+  appendMessage('user', `Find substitutes for: ${escapeHTML(q)}`);
+  const key = Object.keys(SUB_DB).find(k => q.toLowerCase().includes(k) || k.includes(q.toLowerCase()));
+  setTimeout(()=>{
+    if(key){
+      const entry = SUB_DB[key];
+      const rows = entry.subs.map(s=>`<tr><td><b>${s.name}</b></td><td>${s.note}</td></tr>`).join('');
+      appendMessage('ai', `
+        <span class="tag">SUBSTITUTE LOOKUP</span><br>
+        Original: <b>${key.toUpperCase()}</b> — ${entry.category}<br>
+        <table class="spec"><tr><th>Substitute</th><th>Notes</th></tr>${rows}</table>
+        <i style="color:var(--muted); font-size:11px;">Always double-check pinout and voltage/current ratings against the original datasheet before substituting.</i>
+      `);
+    } else {
+      appendMessage('ai', `
+        <span class="tag">SUBSTITUTE LOOKUP</span><br>
+        No exact match found in the local database for "<b>${escapeHTML(q)}</b>".<br><br>
+        Try searching by common part families in this database: <b>2N2222, BC547, 1N4007, 555 Timer, LM7805, IRF540, LM358, ULN2003, ATmega328, ESP8266, 10k Potentiometer, Relay 5V</b>.
+        For anything else, match on: package type, voltage/current rating, and pinout — those three usually determine drop-in compatibility.
+      `);
+    }
+  }, 220);
+}
+
+/* ---------------- HOUSE WIRING ESTIMATOR ---------------- */
+function runWiring(){
+  const light = parseInt(document.getElementById('w_light').value)||0;
+  const fan = parseInt(document.getElementById('w_fan').value)||0;
+  const sock5 = parseInt(document.getElementById('w_sock5').value)||0;
+  const ac = parseInt(document.getElementById('w_ac').value)||0;
+  const geyser = document.getElementById('w_geyser').value === '1';
+  const floors = parseInt(document.getElementById('w_floors').value)||1;
+
+  appendMessage('user', `Estimate wiring for: ${light} lights, ${fan} fans, ${sock5} sockets, ${ac} AC unit(s), geyser: ${geyser?'Yes':'No'}, ${floors} floor(s)`);
+
+  const W_LIGHT=15, W_FAN=75, W_SOCK=300, W_AC=1500, W_GEYSER=2000;
+  const connected = light*W_LIGHT + fan*W_FAN + sock5*W_SOCK + ac*W_AC + (geyser?W_GEYSER:0);
+  const diversity = 0.6;
+  const demand = connected*diversity;
+  const current = (demand/230).toFixed(1);
+
+  const mcbSizes = [16,20,32,40,63,80,100];
+  const mainMCB = mcbSizes.find(s => s >= current*1.25) || mcbSizes[mcbSizes.length-1];
+
+  const pointsCost = light*450 + fan*600 + sock5*550 + ac*1900 + (geyser?1600:0);
+  const dbCost = 3200 + floors*400;
+  const cableRunEstimate = (light+fan+sock5+ac+(geyser?1:0)) * 14; // metres, rough
+  const cableCost = cableRunEstimate * 32;
+  const totalCost = pointsCost + dbCost + cableCost;
+
+  const html = `
+    <span class="tag">WIRING ESTIMATE (230V single-phase, India std)</span><br>
+    <table class="spec">
+      <tr><th>Parameter</th><th>Value</th></tr>
+      <tr><td>Total connected load</td><td>${connected.toFixed(0)} W</td></tr>
+      <tr><td>Estimated demand load (60% diversity)</td><td>${demand.toFixed(0)} W</td></tr>
+      <tr><td>Estimated main current draw</td><td>${current} A</td></tr>
+      <tr><td>Recommended main MCB / ELCB</td><td>${mainMCB} A (with RCD/ELCB, 30mA sensitivity)</td></tr>
+      <tr><td>Lighting sub-circuit</td><td>1.5 mm² wire, 6A MCB, max ~8–10 points/circuit</td></tr>
+      <tr><td>Socket/power sub-circuit</td><td>2.5 mm² wire, 16–20A MCB, max ~6–8 sockets/circuit</td></tr>
+      <tr><td>AC / Geyser dedicated circuit</td><td>4 mm² wire, 20–25A MCB, one per appliance</td></tr>
+      <tr><td>Estimated cable run</td><td>~${cableRunEstimate} m</td></tr>
+    </table>
+    <table class="spec">
+      <tr><th>Cost Component (approx., INR)</th><th>Amount</th></tr>
+      <tr><td>Wiring points (lights/fans/sockets/AC/geyser)</td><td>₹${pointsCost.toLocaleString('en-IN')}</td></tr>
+      <tr><td>Distribution board + MCBs/RCD</td><td>₹${dbCost.toLocaleString('en-IN')}</td></tr>
+      <tr><td>Cable (approx. ${cableRunEstimate} m)</td><td>₹${cableCost.toLocaleString('en-IN')}</td></tr>
+      <tr><td><b>Estimated total</b></td><td><b>₹${totalCost.toLocaleString('en-IN')}</b></td></tr>
+    </table>
+    <i style="color:var(--muted); font-size:11px;">Rough planning estimate only — actual cost varies by region, wire/brand quality, wall type (conduit vs surface), and labour rates. Get a certified electrician's on-site quote before purchase.</i>
+  `;
+  setTimeout(()=>appendMessage('ai', html), 260);
+}
+
+/* ---------------- CODE GENERATOR ---------------- */
+const CODE_TEMPLATES = {
+  ard_blink: {lang:'cpp', title:'Arduino — Blink LED (Pin 13)', code:
+`// Blink an LED connected to pin 13 (with a series resistor, e.g. 220ohm)
+const int LED_PIN = 13;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_PIN, HIGH);   // LED ON
+  delay(500);                    // wait 500ms
+  digitalWrite(LED_PIN, LOW);    // LED OFF
+  delay(500);
+}`},
+  ard_dht11: {lang:'cpp', title:'Arduino — DHT11 Temperature & Humidity', code:
+`// Requires the "DHT sensor library" by Adafruit (install via Library Manager)
+#include <DHT.h>
+
+#define DHTPIN 2
+#define DHTTYPE DHT11
+DHT dht(DHTPIN, DHTTYPE);
+
+void setup() {
+  Serial.begin(9600);
+  dht.begin();
+}
+
+void loop() {
+  float h = dht.readHumidity();
+  float t = dht.readTemperature();
+
+  if (isnan(h) || isnan(t)) {
+    Serial.println("Failed to read from DHT sensor!");
+    return;
+  }
+
+  Serial.print("Humidity: ");
+  Serial.print(h);
+  Serial.print(" %  Temperature: ");
+  Serial.print(t);
+  Serial.println(" C");
+
+  delay(2000);
+}`},
+  ard_servo: {lang:'cpp', title:'Arduino — Servo Sweep', code:
+`#include <Servo.h>
+
+Servo myServo;
+const int SERVO_PIN = 9;
+
+void setup() {
+  myServo.attach(SERVO_PIN);
+}
+
+void loop() {
+  for (int pos = 0; pos <= 180; pos++) {
+    myServo.write(pos);
+    delay(15);
+  }
+  for (int pos = 180; pos >= 0; pos--) {
+    myServo.write(pos);
+    delay(15);
+  }
+}`},
+  ard_ultra: {lang:'cpp', title:'Arduino — Ultrasonic Distance (HC-SR04)', code:
+`const int TRIG_PIN = 9;
+const int ECHO_PIN = 10;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+}
+
+void loop() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH);
+  float distanceCm = duration * 0.0343 / 2.0;
+
+  Serial.print("Distance: ");
+  Serial.print(distanceCm);
+  Serial.println(" cm");
+
+  delay(300);
+}`},
+  ard_relay: {lang:'cpp', title:'Arduino — Relay Control via Push Button', code:
+`// Relay module is typically active-LOW: LOW = energized, HIGH = de-energized
+const int RELAY_PIN = 7;
+const int BUTTON_PIN = 2;
+
+bool relayState = false;
+bool lastButton = HIGH;
+
+void setup() {
+  pinMode(RELAY_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  digitalWrite(RELAY_PIN, HIGH); // start de-energized
+}
+
+void loop() {
+  bool button = digitalRead(BUTTON_PIN);
+  if (button == LOW && lastButton == HIGH) { // pressed (falling edge)
+    relayState = !relayState;
+    digitalWrite(RELAY_PIN, relayState ? LOW : HIGH);
+    delay(50); // simple debounce
+  }
+  lastButton = button;
+}
+
+// SAFETY: if the relay switches mains-voltage loads, keep low-voltage
+// control wiring physically separated from the mains side and have
+// a qualified electrician verify the load wiring before energizing.`},
+  ard_pir: {lang:'cpp', title:'Arduino — PIR Motion Sensor', code:
+`const int PIR_PIN = 3;
+const int LED_PIN = 13;
+
+void setup() {
+  pinMode(PIR_PIN, INPUT);
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int motion = digitalRead(PIR_PIN);
+  digitalWrite(LED_PIN, motion);
+  if (motion == HIGH) {
+    Serial.println("Motion detected!");
+  }
+  delay(200);
+}`},
+  rpi_led: {lang:'py', title:'Raspberry Pi — GPIO LED Blink (Python)', code:
+`import RPi.GPIO as GPIO
+import time
+
+LED_PIN = 18  # BCM numbering
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(LED_PIN, GPIO.OUT)
+
+try:
+    while True:
+        GPIO.output(LED_PIN, GPIO.HIGH)
+        time.sleep(0.5)
+        GPIO.output(LED_PIN, GPIO.LOW)
+        time.sleep(0.5)
+except KeyboardInterrupt:
+    pass
+finally:
+    GPIO.cleanup()`},
+  rpi_button: {lang:'py', title:'Raspberry Pi — Button Input (Python)', code:
+`import RPi.GPIO as GPIO
+import time
+
+BUTTON_PIN = 17  # BCM numbering
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+
+try:
+    while True:
+        if GPIO.input(BUTTON_PIN) == GPIO.LOW:
+            print("Button pressed")
+            time.sleep(0.3)  # simple debounce
+        time.sleep(0.05)
+except KeyboardInterrupt:
+    pass
+finally:
+    GPIO.cleanup()`},
+  rpi_pwm: {lang:'py', title:'Raspberry Pi — PWM LED Fade (Python)', code:
+`import RPi.GPIO as GPIO
+import time
+
+LED_PIN = 18
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(LED_PIN, GPIO.OUT)
+pwm = GPIO.PWM(LED_PIN, 100)  # 100 Hz
+pwm.start(0)
+
+try:
+    while True:
+        for duty in range(0, 101, 5):
+            pwm.ChangeDutyCycle(duty)
+            time.sleep(0.03)
+        for duty in range(100, -1, -5):
+            pwm.ChangeDutyCycle(duty)
+            time.sleep(0.03)
+except KeyboardInterrupt:
+    pass
+finally:
+    pwm.stop()
+    GPIO.cleanup()`}
+};
+
+function highlight(code, lang){
+  let s = escapeHTML(code);
+  // comments first (avoid re-matching inside them)
+  if(lang==='cpp'){
+    s = s.replace(/(\/\/.*$)/gm, '§CMT§$1§/CMT§');
+  } else {
+    s = s.replace(/(#.*$)/gm, '§CMT§$1§/CMT§');
+  }
+  s = s.replace(/(&quot;.*?&quot;|"[^"]*")/g, '§STR§$1§/STR§');
+  const kws = lang==='cpp'
+    ? ['void','int','float','long','bool','const','true','false','if','else','for','while','return','include','define','digitalWrite','digitalRead','pinMode','analogRead','analogWrite','delay','delayMicroseconds','pulseIn','Serial','setup','loop','attach','write','begin','print','println','HIGH','LOW','OUTPUT','INPUT','INPUT_PULLUP']
+    : ['import','as','def','while','for','if','else','try','except','finally','True','False','print','time','range','GPIO','setmode','setup','output','input','cleanup','sleep','PWM','start','stop','ChangeDutyCycle','BCM','OUT','IN','HIGH','LOW','PUD_UP'];
+  kws.forEach(k=>{
+    const rx = new RegExp('\\b'+k+'\\b', 'g');
+    s = s.replace(rx, '§KW§'+k+'§/KW§');
+  });
+  s = s.replace(/\b(\d+\.?\d*)\b/g, '§NUM§$1§/NUM§');
+  s = s
+    .replace(/§CMT§/g,'<span class="cmt">').replace(/§\/CMT§/g,'</span>')
+    .replace(/§STR§/g,'<span class="str">').replace(/§\/STR§/g,'</span>')
+    .replace(/§KW§/g,'<span class="kw">').replace(/§\/KW§/g,'</span>')
+    .replace(/§NUM§/g,'<span class="num">').replace(/§\/NUM§/g,'</span>');
+  return s;
+}
+
+let codeCounter = 0;
+function runCode(){
+  const key = document.getElementById('c_template').value;
+  const tpl = CODE_TEMPLATES[key];
+  appendMessage('user', `Generate code: ${tpl.title}`);
+  const id = 'code_' + (++codeCounter);
+  const highlighted = highlight(tpl.code, tpl.lang);
+  setTimeout(()=>{
+    appendMessage('ai', `
+      <span class="tag">CODE GENERATOR</span><br>
+      <b>${tpl.title}</b>
+      <pre class="code" id="${id}">${highlighted}</pre>
+      <button class="copy-btn" onclick="copyCode('${id}', this)">⧉ COPY CODE</button>
+      <div style="clear:both"></div>
+      <i style="color:var(--muted); font-size:11px;">Verify wiring/pin numbers against your specific board and module before powering on.</i>
+    `);
+  }, 240);
+}
+
+function copyCode(id, btn){
+  const el = document.getElementById(id);
+  const text = el.innerText;
+  navigator.clipboard.writeText(text).then(()=>{
+    const old = btn.textContent;
+    btn.textContent = '✓ COPIED';
+    setTimeout(()=>btn.textContent = old, 1400);
+  });
+}
+
+/* ---------------- BOOT ---------------- */
+appendMessage('ai', `
+  <span class="tag">SYSTEM READY</span><br>
+  Welcome to <b>SRUJANICS.AI</b>. Select a module on the left, or ask a theory question below.
+  All calculations are estimates for learning/planning purposes — always verify against datasheets
+  and de-energize circuits before physical testing.
+`);
+</script>
+</body>
+</html>
